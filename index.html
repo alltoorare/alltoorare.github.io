@@ -231,7 +231,7 @@ const TOPICS={"Albums":["a-debut","a-fearless","a-speaknow","a-red","a-1989","a-
 "Tour":["cities","openers","acts"],
 "Collabs":["feat","writers","badblood","duets"],
 "Fan lore":["lore","directed","screen"]};
-const TOPIC={};for(const[t,ids]of Object.entries(TOPICS))ids.forEach(i=>TOPIC[i]=t);
+const TOPIC={bday13:"Birthday special"};for(const[t,ids]of Object.entries(TOPICS))ids.forEach(i=>TOPIC[i]=t);
 const TIERS=[{n:"Skipped",c:"t0",e:"⬜"},{n:"Stadium Singalong",c:"t1",e:"🎤"},{n:"Fan Favorite",c:"t2",e:"🎀"},{n:"Deep Cut",c:"t3",e:"🌙"},{n:"From the Vault",c:"t4",e:"🔐"},{n:"All Too Rare",c:"t5",e:"💎"},{n:"Best Dog Name",c:"t6",e:"🍊"}];
 const tierOf=p=>{const x=ptsOf(p);return x>=95?5:x>=75?4:x>=50?3:x>=25?2:1};
 /* points: 1% of players or rarer = 100, 10% = 50, 50% = 15, everyone = 0 */
@@ -253,6 +253,10 @@ for(const[id,era,q,raw]of Q){const items=[];let buf="";for(const x of raw.split(
  const ans=items.map(x=>{const[head,w]=x.split("*");const[name,...al]=head.split("~");return{name,w:+w||1,keys:[name,...al].map(norm)}});P[id]={id,era,q,ans}}
 {const seen={},ans=[];for(const p of Object.values(P))if(p.id.startsWith("a-"))for(const a of p.ans){const k=a.keys[0];if(!k||k.includes(" ")||seen[k])continue;seen[k]=1;ans.push({name:a.name,w:a.w,keys:[...a.keys]})}
  P.oneword={id:"oneword",era:"1989",q:"Name a Taylor song with a one-word title.",ans}}
+/* special one-day questions, keyed by date */
+{const raw=[["Mastermind",15],["Clean",12],["marjorie",12],["epiphany",8],["I Can Do It With a Broken Heart",15],["False God",6],["Last Kiss",8],["The Lucky One",5],["This Is Why We Can't Have Nice Things",6],["Change",4],["Invisible",2]];
+ P.bday13={id:"bday13",era:"1989",q:"Happy birthday, Taylor! It's the 13th, her lucky number, so: name a song that's track 13 on one of her albums.",ans:raw.map(([name,w])=>({name,w,keys:[norm(name)]}))}}
+const SPECIAL={"2026-12-13":{id:"bday13",note:"plus a birthday encore, because it's Taylor's 37th birthday today"}};
 let approved={list:[],rejected:[]};
 function applyApproved(){for(const a of approved.list||[]){const p=P[a.q];if(!p||typeof a.name!=="string")continue;const k=norm(a.name);if(!k||p.ans.some(x=>x.keys.includes(k)))continue;p.ans.push({name:a.name.slice(0,60),w:2,keys:[k]})}}
 function osa(a,b){if(Math.abs(a.length-b.length)>3)return 9;const m=a.length,n=b.length,d=[];for(let i=0;i<=m;i++){d[i]=[i];for(let j=1;j<=n;j++)d[i][j]=i?0:j}
@@ -276,7 +280,8 @@ function shares(p){const W=p.ans.reduce((s,a)=>s+a.w,0),c={};let n=0;
 function makeSet(seed){const r=rng(seed),pick=a=>a[Math.floor(r()*a.length)];
  let best=null;for(let tries=0;tries<30&&!best;tries++){const ids=Object.values(TOPICS).map(pick),eras=new Set(ids.map(i=>P[i].era));if(eras.size===7||tries===29)best=ids}
  best.sort((a,b)=>ORDER.indexOf(P[a].era)-ORDER.indexOf(P[b].era));
- const rest=Object.keys(P).filter(i=>!best.includes(i)&&TOPIC[i]&&TOPIC[i]!=="Albums");best.push(pick(rest));return best}
+ const specials=Object.values(SPECIAL).map(x=>x.id),rest=Object.keys(P).filter(i=>!best.includes(i)&&TOPIC[i]&&TOPIC[i]!=="Albums"&&!specials.includes(i));best.push(pick(rest));
+ const sp=SPECIAL[String(seed).replace("atr3-","")];if(sp)best[7]=sp.id;return best}
 
 /* ---------- theming ---------- */
 const imgs={};let front="A";
@@ -305,12 +310,12 @@ function newGame(mode){
 function ask(){
  const p=P[G.set[G.i]],e=ERAS[p.era],enc=G.i===7,misses=[];theme(p.era);bracelet(G.set,G.picks,G.i);preload(P[G.set[G.i+1]]?.era);
  const hintLeft=G.mode==="practice"||!G.hint;
- $("#screen").innerHTML=`<section class="stage"><p class="kick">${enc?"<b>Encore · double points</b>":`${G.i+1} of 7`} · <b>${esc(TOPIC[p.id])}</b>${G.mode==="practice"?" · practice":""}</p><h2 class="era">${esc(e.n)}</h2>
+ $("#screen").innerHTML=`<section class="stage"><p class="kick">${enc?`<b>${p.id===(SPECIAL[TODAY]||{}).id?"Birthday encore":"Encore"} · double points</b>`:`${G.i+1} of 7`} · <b>${esc(TOPIC[p.id])}</b>${G.mode==="practice"?" · practice":""}</p><h2 class="era">${esc(e.n)}</h2>
  <p class="prompt">${esc(p.q)}</p><form class="ans" id="af"><input id="ai" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer" aria-label="Your answer"><button type="submit">Lock in</button></form>
  <p class="miss" id="mm" aria-live="assertive"></p><div class="row" id="dym"></div>
  <div class="timer" id="tm"><i id="tb"></i></div><div class="tleft"><span>Only real answers count. Rarer ones score more.</span><span id="tl">${SECS}s</span></div>
  <div class="row" style="margin-top:14px"><button class="ghost" id="sk" type="button">Skip · I don't know</button>${hintLeft?`<button class="ghost" id="hn" type="button">${G.mode==="practice"?"Hint":"Hint · 1 per day"}</button>`:""}</div><p class="muted" id="hx"></p></section>`;
- const inp=$("#ai");inp.focus();const t0=Date.now();clearInterval(timer);
+ if(p.id==="bday13")burst(["#fff","#f5c76b","#ffb3d1","#c8a2ff","#9fe3cf"]);const inp=$("#ai");inp.focus();const t0=Date.now();clearInterval(timer);
  const done=(a,typed)=>{clearInterval(timer);settle(p,a,misses,null,typed)};
  const tick=()=>{const left=Math.max(0,SECS-(Date.now()-t0)/1000);$("#tb").style.transform=`scaleX(${left/SECS})`;$("#tl").textContent=Math.ceil(left)+"s";$("#tm").classList.toggle("low",left<5);
   if(left<=0){clearInterval(timer);const r=inp.value.trim()&&resolve(p,inp.value);r&&r.a?done(r.a,r.exact?null:inp.value):settle(p,null,misses,"Out of time")}};
@@ -396,7 +401,7 @@ function showStart(){
  $("#screen").innerHTML=`<section class="stage start"><h2>The rarest answer wins.</h2>
  <div class="how"><div><b>Seven topics</b>Albums, song titles, relationships, awards, the tour, collabs and fan lore, plus a surprise encore worth double.</div><div><b>Real answers only</b>Wrong guesses just bounce. Keep trying until the timer runs out, or skip.</div><div><b>Rare = points</b>1% of players or fewer: 100. Said by 10%: 50. Said by half: 15.</div></div>
  <div class="tiers">${TIERS.slice(1,6).map((t,i)=>`<span>${t.n} · ${["0–24","25–49","50–74","75–94","95–100"][i]}</span>`).join("")}</div>
- <p class="muted">Tonight: ${set.slice(0,7).map(q=>esc(TOPIC[q])).join(" · ")} · plus a secret encore</p>
+ <p class="muted">Tonight: ${set.slice(0,7).map(q=>esc(TOPIC[q])).join(" · ")} · ${SPECIAL[TODAY]?esc(SPECIAL[TODAY].note):"plus a secret encore"}</p>
  <form class="row" id="sf"><input class="name" id="nm" maxlength="14" placeholder="Your name" value="${esc(myName)}" aria-label="Your name"><button type="submit">${done?"See tonight's results":"Start the show"}</button></form></section>`;
  $("#sf").onsubmit=e=>{e.preventDefault();const v=$("#nm").value.trim().slice(0,14);if(!v){$("#nm").focus();$("#nm").placeholder="Need a name first";return}
   if(v!==myName){myName=v;ls.set("atr:name",v);syncName()}const go=()=>newGame("daily");isVictoria(v)?victoria(go):go()};
